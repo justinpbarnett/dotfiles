@@ -1,0 +1,14 @@
+#compdef bun
+# Autoload shim so `bun <TAB>` loads $BUN_INSTALL/_bun lazily on first Tab
+# without sourcing 38KB or triggering compinit at shell startup.
+if [[ -s "${BUN_INSTALL:-$HOME/.bun}/_bun" ]]; then
+  unfunction _bun 2>/dev/null
+  if ! command -v compinit >/dev/null 2>&1; then
+    compinit() { :; }
+    source "${BUN_INSTALL:-$HOME/.bun}/_bun"
+    unfunction compinit 2>/dev/null
+  else
+    source "${BUN_INSTALL:-$HOME/.bun}/_bun"
+  fi
+  (( $+functions[_bun] )) && _bun "$@"
+fi
