@@ -63,10 +63,15 @@ alias codyx='() { { command codex --dangerously-bypass-approvals-and-sandbox --m
 
 _rex_run_with_bus() {
   local harness="$1"
+  local -a role_args=()
   shift
+  if [[ "${1:-}" == --role ]]; then
+    role_args=(--role "$2")
+    shift 2
+  fi
   if [[ -n "${REX_BLOCK:-}" ]] && command -v rex-bus >/dev/null 2>&1; then
     local joined_id="" prev_sid="${REX_SESSION_ID:-}"
-    joined_id="$(rex-bus join --harness "$harness" --pid "$$" --print-id 2>/dev/null || true)"
+    joined_id="$(rex-bus join --harness "$harness" --pid "$$" "${role_args[@]}" --print-id 2>/dev/null || true)"
     if [[ -n "$joined_id" ]]; then
       export REX_SESSION_ID="$joined_id"
       {
@@ -86,17 +91,22 @@ _rex_run_with_bus() {
 }
 
 agy() {
-  local arg skip=0
+  local arg prev="" agent="" skip=0
   case "${1:-}" in
     help|version|mcp|agent|agents|models|plugin|plugins|update|install|changelog|acp|remote-control|mic-serve) skip=1 ;;
   esac
   for arg in "$@"; do
     case "$arg" in
       -p|--print|--prompt|--print=*|--prompt=*|-h|--help|--version) skip=1; break ;;
+      --agent=*) agent="${arg#--agent=}" ;;
+      *) [[ "$prev" == --agent ]] && agent="$arg" ;;
     esac
+    prev="$arg"
   done
   if (( skip )); then
     command agy "$@"
+  elif [[ -z "${REX_AGENT_ROLE:-}" && -z "${REX_TRACK_NAME:-}" && ( "$agent" == chief || "$agent" == chief-native ) ]]; then
+    _rex_run_with_bus agy --role chief command agy "$@"
   else
     _rex_run_with_bus agy command agy "$@"
   fi
